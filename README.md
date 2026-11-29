@@ -8,7 +8,7 @@
 
 一张背景　·　一个人物　·　两行大字　——　三十秒一张，也能一次出三百张
 
-[![Release](https://img.shields.io/badge/release-0.2.2-C8A046?style=flat-square)](https://github.com/hexoblog-web-site/MiaoJin/releases)
+[![Release](https://img.shields.io/badge/release-0.2.3-C8A046?style=flat-square)](https://github.com/hexoblog-web-site/MiaoJin/releases)
 [![Go](https://img.shields.io/badge/Go-1.21%2B-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
 [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)]()
 [![Size](https://img.shields.io/badge/exe-7.8%20MB-C8A046?style=flat-square)]()
@@ -212,6 +212,13 @@ MyFont.ttf
 > 字体只从本地 `fonts/` 目录读取，程序不会内置、上传或下载任何字体。
 
 ## 版本记录
+
+### 0.2.3 — 2026-11-29
+
+- 去掉右侧遗留的「画布信息」页：画布尺寸与导出格式改为标签下方一行状态条，随画幅切换实时更新
+- 首次打开直接进入「分类」面板，不再停在信息页
+- 选中背景或人物时光标不再把右栏切走，面板停在上一次编辑的文字页
+- 清理随之失效的旧样式与刷新函数
 
 ### 0.2.2 — 2026-11-29
 
