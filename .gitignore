@@ -1,0 +1,28 @@
+# 构建产物
+*.exe
+*.dll
+*.log
+dist/
+
+# 素材（体积大，版权各自归属，不入库）
+background/*
+characters/*
+covers/*
+!background/.gitkeep
+!characters/.gitkeep
+!covers/.gitkeep
+
+# 下载/整理脚本（依赖特定网盘环境）
+tools/quark_*
+tools/一键下载素材.bat
+tools/_*
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# 临时备份
+*~
+*.exe~
