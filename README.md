@@ -8,7 +8,7 @@
 
 一张背景　·　一个人物　·　两行大字　——　三十秒一张，也能一次出三百张
 
-[![Release](https://img.shields.io/badge/release-0.2.3-C8A046?style=flat-square)](https://github.com/hexoblog-web-site/MiaoJin/releases)
+[![Release](https://img.shields.io/badge/release-0.2.4-C8A046?style=flat-square)](https://github.com/hexoblog-web-site/MiaoJin/releases)
 [![Go](https://img.shields.io/badge/Go-1.21%2B-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
 [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)]()
 [![Size](https://img.shields.io/badge/exe-7.8%20MB-C8A046?style=flat-square)]()
@@ -212,6 +212,11 @@ MyFont.ttf
 > 字体只从本地 `fonts/` 目录读取，程序不会内置、上传或下载任何字体。
 
 ## 版本记录
+
+### 0.2.4 — 2026-11-29
+
+- 画布整体上移，底部区域留白加大，画幅下拉与尺寸信息不再贴着画布
+- 画布与上下两行信息的间距改为按 stage 实际 gap 计算，改布局后不会错位
 
 ### 0.2.3 — 2026-11-29
 
