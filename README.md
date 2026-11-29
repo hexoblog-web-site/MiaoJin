@@ -32,7 +32,7 @@
 
 ## 快速开始
 
-1. 下载 [Releases](https://github.com/hexoblog-web-site/miaojin/releases) 里的 `miaojin.exe`，放到一个空文件夹
+1. 下载 [Releases](https://github.com/hexoblog-web-site/MiaoJin/releases) 里的 `miaojin.exe`，放到一个空文件夹
 2. 在同级建三个文件夹：`background/`、`characters/`、`fonts/`
 3. 往里放素材（背景 jpg/png/webp，人物透明 png，字体 ttf/otf）
 4. 双击 `miaojin.exe`，浏览器会自动打开操作界面
