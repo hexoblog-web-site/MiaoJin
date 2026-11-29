@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>描金 MiaoJin 0.2.1</title>
+<title>描金 MiaoJin 0.2.2</title>
 <style>
 :root{
   --bg:#eae5db; --panel:#fff; --soft:#faf8f4; --line:#e3ded3; --line2:#eee9e0;
@@ -168,11 +168,11 @@ svg{display:block}
 /* 折叠分组 */
 .grp2{border-bottom:1px solid var(--line2)}
 .grp2:last-child{border-bottom:none}
-.grp-h{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:none;border:0;padding:13px 2px 11px;font-family:inherit;font-size:11px;color:var(--muted);letter-spacing:.06em;cursor:pointer}
+.grp-h{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:none;border:0;padding:11px 2px 9px;font-family:inherit;font-size:11px;color:var(--muted);letter-spacing:.06em;cursor:pointer}
 .grp-h:hover{color:var(--ink)}
 .grp-h i{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform .16s;margin-right:3px}
 .grp2[data-open="0"] .grp-h i{transform:rotate(-45deg)}
-.grp-b{padding-bottom:12px}
+.grp-b{padding-bottom:8px}
 .grp2[data-open="0"] .grp-b{display:none}
 
 /* 分段按钮 */
@@ -195,9 +195,19 @@ svg{display:block}
 .preset-row select{flex:1;min-width:0;border:1px solid var(--line);border-radius:5px;padding:6px 7px;font-size:11px;font-family:inherit;background:#fff;color:var(--ink);outline:none}
 .tiny-btn{padding:6px 10px;font-size:11px;flex:0 0 auto}
 
-.ctrl{margin-bottom:13px}
+.ctrl{margin-bottom:9px}
 .ctrl-top{display:flex;align-items:center;justify-content:space-between;height:20px;margin-bottom:5px}
 .ctrl-top label{font-size:12px;color:var(--muted)}
+/* 紧凑单行：标签 + 滑块 + 数值，省掉整行高度 */
+.ctrl.row{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.ctrl.row>label{flex:0 0 44px;font-size:11px;color:var(--muted);white-space:nowrap}
+.ctrl.row>label.wide{flex:0 0 auto;margin-left:4px}
+.ctrl.row>input[type=range]{flex:1;min-width:0;height:14px}
+.ctrl.row>.val{flex:0 0 auto}
+.ctrl.row>.val input{width:42px}
+.ctrl.row>.seg{flex:1;min-width:0}
+.ctrl.row>.hint{font-size:10px;color:var(--muted);white-space:nowrap}
+.ctrl.row>.hint.end{margin-left:auto}
 .val{display:flex;align-items:center;gap:3px}
 .val input{width:54px;border:1px solid var(--line);border-radius:5px;padding:2px 5px;font-size:12px;text-align:right;font-family:inherit;color:var(--ink);background:#fff;outline:none;-moz-appearance:textfield}
 .val input:focus{border-color:var(--accent)}
@@ -205,7 +215,7 @@ svg{display:block}
 .val span{font-size:11px;color:var(--muted)}
 input[type=range]{width:100%;height:16px;accent-color:var(--accent);margin:0;cursor:pointer;background:transparent}
 
-.colorline{display:flex;gap:8px;margin-bottom:13px}
+.colorline{display:flex;gap:8px;margin-bottom:9px}
 .colorline.col{flex-direction:column;gap:8px}
 .coloritem{flex:1;min-width:0;display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:6px;padding:3px 8px;height:32px}
 .coloritem:focus-within{border-color:var(--accent)}
@@ -231,7 +241,7 @@ input[type=range]{width:100%;height:16px;accent-color:var(--accent);margin:0;cur
 <div class="app">
 
   <header class="topbar">
-    <div class="brand"><span class="logo">描</span><span>描金</span><span class="ver">0.2.1</span></div>
+    <div class="brand"><span class="logo">描</span><span>描金</span><span class="ver">0.2.2</span></div>
     <div class="tsep"></div>
     <button class="icon-btn" id="undoBtn" title="撤销 (Ctrl+Z)" disabled>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6.5a3.5 3.5 0 010 7H7"/><path d="M5.5 4.5L3 7l2.5 2.5"/></svg>
@@ -766,18 +776,22 @@ function stylePaneHTML(kind){
   <button class="grp-h" type="button">排版<i></i></button>
   <div class="grp-b">
     <div class="meta-row"><span class="k">字体</span><span id="${p}FontBox"></span></div>
-    <div class="ctrl"><div class="ctrl-top"><label>字号</label><div class="val"><input type="number" id="${I('SizeNum')}" data-range="${I('Size')}"><span>px</span></div></div>
-      <input type="range" id="${I('Size')}" data-num="${I('SizeNum')}" min="40" max="500"></div>
-    <div class="ctrl"><div class="ctrl-top"><label>字间距</label><div class="val"><input type="number" id="${I('SpacingNum')}" data-range="${I('Spacing')}"><span>px</span></div></div>
-      <input type="range" id="${I('Spacing')}" data-num="${I('SpacingNum')}" min="-150" max="120"></div>
-    <div class="ctrl"><div class="ctrl-top"><label>行高</label><div class="val"><input type="number" id="${I('LineHeightNum')}" data-range="${I('LineHeight')}" step="0.05"><span>倍</span></div></div>
-      <input type="range" id="${I('LineHeight')}" data-num="${I('LineHeightNum')}" min="0.8" max="2.6" step="0.05"></div>
-    <div class="ctrl"><div class="ctrl-top"><label>折行宽度</label><div class="val"><input type="number" id="${I('MaxWidth')}" placeholder="不限"><span>px</span></div></div>
-      <div class="range-tip">0 表示不折行，超长时按「自动缩小」处理</div></div>
-    <div class="ctrl"><div class="ctrl-top"><label>对齐</label></div>
-      <div class="seg" id="${I('AlignSeg')}"><button data-v="left">左</button><button data-v="center">中</button><button data-v="right">右</button><button data-v="justify">两端</button></div>
+    <div class="ctrl row"><label>字号</label>
+      <input type="range" id="${I('Size')}" data-num="${I('SizeNum')}" min="40" max="500">
+      <div class="val"><input type="number" id="${I('SizeNum')}" data-range="${I('Size')}"><span>px</span></div></div>
+    <div class="ctrl row"><label>字间距</label>
+      <input type="range" id="${I('Spacing')}" data-num="${I('SpacingNum')}" min="-150" max="120">
+      <div class="val"><input type="number" id="${I('SpacingNum')}" data-range="${I('Spacing')}"><span>px</span></div></div>
+    <div class="ctrl row"><label>行高</label>
+      <input type="range" id="${I('LineHeight')}" data-num="${I('LineHeightNum')}" min="0.8" max="2.6" step="0.05">
+      <div class="val"><input type="number" id="${I('LineHeightNum')}" data-range="${I('LineHeight')}" step="0.05"><span>倍</span></div></div>
+    <div class="ctrl row"><label>折行</label>
+      <div class="val"><input type="number" id="${I('MaxWidth')}" placeholder="不限"><span>px</span></div>
+      <span class="hint end">0 = 不折行</span></div>
+    <div class="ctrl row"><label>对齐</label>
+      <div class="seg tiny" id="${I('AlignSeg')}"><button data-v="left">左</button><button data-v="center">中</button><button data-v="right">右</button><button data-v="justify">两端</button></div>
       <input type="hidden" id="${I('Align')}"></div>
-    <label class="sw" style="margin-top:14px"><input type="checkbox" id="${I('Vertical')}"><i></i>竖排文字</label>
+    <label class="sw" style="margin:2px 0 4px"><input type="checkbox" id="${I('Vertical')}"><i></i>竖排文字</label>
   </div>
 </div>
 
@@ -791,14 +805,16 @@ function stylePaneHTML(kind){
     <div class="colorline col" style="margin-top:8px">
       <label class="coloritem"><span>渐变第二色</span><input type="color" id="${I('Fill2Pick')}"><input type="text" id="${I('Fill2')}"></label>
     </div>
-    <div class="ctrl"><div class="ctrl-top"><label>渐变角度</label><div class="val"><input type="number" id="${I('GradAngleNum')}" data-range="${I('GradAngle')}"><span>°</span></div></div>
-      <input type="range" id="${I('GradAngle')}" data-num="${I('GradAngleNum')}" min="0" max="360"></div>
-    <div class="colorline col" style="margin-top:12px">
+    <div class="ctrl row"><label>渐变角度</label>
+      <input type="range" id="${I('GradAngle')}" data-num="${I('GradAngleNum')}" min="0" max="360">
+      <div class="val"><input type="number" id="${I('GradAngleNum')}" data-range="${I('GradAngle')}"><span>°</span></div></div>
+    <div class="colorline col" style="margin-top:9px">
       <label class="coloritem"><span>描边颜色</span><input type="color" id="${I('StrokePick')}"><input type="text" id="${I('Stroke')}"></label>
     </div>
-    <div class="ctrl"><div class="ctrl-top"><label>描边宽度</label><div class="val"><input type="number" id="${I('StrokeWidthNum')}" data-range="${I('StrokeWidth')}"><span>px</span></div></div>
-      <input type="range" id="${I('StrokeWidth')}" data-num="${I('StrokeWidthNum')}" min="0" max="60"></div>
-    <div class="ctrl"><div class="ctrl-top"><label>描边位置</label></div>
+    <div class="ctrl row"><label>描边宽度</label>
+      <input type="range" id="${I('StrokeWidth')}" data-num="${I('StrokeWidthNum')}" min="0" max="60">
+      <div class="val"><input type="number" id="${I('StrokeWidthNum')}" data-range="${I('StrokeWidth')}"><span>px</span></div></div>
+    <div class="ctrl row"><label>描边位置</label>
       <div class="seg tiny" id="${I('StrokePosSeg')}"><button data-v="outside">外侧</button><button data-v="center">居中</button><button data-v="inside">内侧</button></div>
       <input type="hidden" id="${I('StrokePos')}"></div>
   </div>
@@ -811,34 +827,38 @@ function stylePaneHTML(kind){
     <div class="colorline col" style="margin-top:9px">
       <label class="coloritem"><span>投影颜色</span><input type="color" id="${I('ShadowPick')}"><input type="text" id="${I('Shadow')}"></label>
     </div>
-    <div class="twocol">
-      <div class="ctrl"><div class="ctrl-top"><label>偏移 X</label><div class="val"><input type="number" id="${I('ShadowDX')}"><span>px</span></div></div></div>
-      <div class="ctrl"><div class="ctrl-top"><label>偏移 Y</label><div class="val"><input type="number" id="${I('ShadowDY')}"><span>px</span></div></div></div>
-    </div>
-    <div class="ctrl"><div class="ctrl-top"><label>模糊</label><div class="val"><input type="number" id="${I('ShadowBlurNum')}" data-range="${I('ShadowBlur')}"><span>px</span></div></div>
-      <input type="range" id="${I('ShadowBlur')}" data-num="${I('ShadowBlurNum')}" min="0" max="60"></div>
-    <label class="sw" style="margin-top:6px"><input type="checkbox" id="${I('GlowOn')}"><i></i>外发光</label>
+    <div class="ctrl row"><label>偏移</label>
+      <span class="hint">X</span><div class="val"><input type="number" id="${I('ShadowDX')}"></div>
+      <span class="hint" style="margin-left:6px">Y</span><div class="val"><input type="number" id="${I('ShadowDY')}"><span>px</span></div></div>
+    <div class="ctrl row"><label>模糊</label>
+      <input type="range" id="${I('ShadowBlur')}" data-num="${I('ShadowBlurNum')}" min="0" max="60">
+      <div class="val"><input type="number" id="${I('ShadowBlurNum')}" data-range="${I('ShadowBlur')}"><span>px</span></div></div>
+    <label class="sw" style="margin-top:4px"><input type="checkbox" id="${I('GlowOn')}"><i></i>外发光</label>
     <div class="colorline col" style="margin-top:9px">
       <label class="coloritem"><span>发光颜色</span><input type="color" id="${I('GlowPick')}"><input type="text" id="${I('Glow')}"></label>
     </div>
-    <div class="ctrl"><div class="ctrl-top"><label>发光半径</label><div class="val"><input type="number" id="${I('GlowRadiusNum')}" data-range="${I('GlowRadius')}"><span>px</span></div></div>
-      <input type="range" id="${I('GlowRadius')}" data-num="${I('GlowRadiusNum')}" min="0" max="60"></div>
-    <div class="ctrl"><div class="ctrl-top"><label>不透明度</label><div class="val"><input type="number" id="${I('OpacityNum')}" data-range="${I('Opacity')}"><span>%</span></div></div>
-      <input type="range" id="${I('Opacity')}" data-num="${I('OpacityNum')}" min="10" max="100"></div>
+    <div class="ctrl row"><label>发光半径</label>
+      <input type="range" id="${I('GlowRadius')}" data-num="${I('GlowRadiusNum')}" min="0" max="60">
+      <div class="val"><input type="number" id="${I('GlowRadiusNum')}" data-range="${I('GlowRadius')}"><span>px</span></div></div>
+    <div class="ctrl row"><label>透明度</label>
+      <input type="range" id="${I('Opacity')}" data-num="${I('OpacityNum')}" min="10" max="100">
+      <div class="val"><input type="number" id="${I('OpacityNum')}" data-range="${I('Opacity')}"><span>%</span></div></div>
   </div>
 </div>
 
 <div class="grp2" data-open="1">
   <button class="grp-h" type="button">位置与变换<i></i></button>
   <div class="grp-b">
-    <div class="twocol">
-      <div class="ctrl"><div class="ctrl-top"><label>${isCat ? '水平 X' : '水平中心 X'}</label><div class="val"><input type="number" id="${p}X"><span>px</span></div></div></div>
-      <div class="ctrl"><div class="ctrl-top"><label>${isCat ? '垂直 Y' : '距底部'}</label><div class="val"><input type="number" id="${isCat ? 'categoryY' : 'titleBottom'}"><span>px</span></div></div></div>
-    </div>
-    <div class="ctrl"><div class="ctrl-top"><label>旋转</label><div class="val"><input type="number" id="${I('RotationNum')}" data-range="${I('Rotation')}"><span>°</span></div></div>
-      <input type="range" id="${I('Rotation')}" data-num="${I('RotationNum')}" min="-45" max="45"></div>
-    <div class="ctrl"><div class="ctrl-top"><label>倾斜</label><div class="val"><input type="number" id="${I('SkewNum')}" data-range="${I('Skew')}"><span>%</span></div></div>
-      <input type="range" id="${I('Skew')}" data-num="${I('SkewNum')}" min="-40" max="40"></div>
+    <div class="ctrl row"><label>${isCat ? '水平 X' : '中心 X'}</label>
+      <div class="val"><input type="number" id="${p}X"><span>px</span></div>
+      <label class="wide">${isCat ? '垂直 Y' : '距底'}</label>
+      <div class="val"><input type="number" id="${isCat ? 'categoryY' : 'titleBottom'}"><span>px</span></div></div>
+    <div class="ctrl row"><label>旋转</label>
+      <input type="range" id="${I('Rotation')}" data-num="${I('RotationNum')}" min="-45" max="45">
+      <div class="val"><input type="number" id="${I('RotationNum')}" data-range="${I('Rotation')}"><span>°</span></div></div>
+    <div class="ctrl row"><label>倾斜</label>
+      <input type="range" id="${I('Skew')}" data-num="${I('SkewNum')}" min="-40" max="40">
+      <div class="val"><input type="number" id="${I('SkewNum')}" data-range="${I('Skew')}"><span>%</span></div></div>
   </div>
 </div>
 
