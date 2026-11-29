@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>描金 MiaoJin 0.2.0</title>
+<title>描金 MiaoJin 0.2.1</title>
 <style>
 :root{
   --bg:#eae5db; --panel:#fff; --soft:#faf8f4; --line:#e3ded3; --line2:#eee9e0;
@@ -231,7 +231,7 @@ input[type=range]{width:100%;height:16px;accent-color:var(--accent);margin:0;cur
 <div class="app">
 
   <header class="topbar">
-    <div class="brand"><span class="logo">描</span><span>描金</span><span class="ver">0.2.0</span></div>
+    <div class="brand"><span class="logo">描</span><span>描金</span><span class="ver">0.2.1</span></div>
     <div class="tsep"></div>
     <button class="icon-btn" id="undoBtn" title="撤销 (Ctrl+Z)" disabled>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6.5a3.5 3.5 0 010 7H7"/><path d="M5.5 4.5L3 7l2.5 2.5"/></svg>
@@ -500,6 +500,7 @@ async function loadAssets(){
 
   renderBgThumbs();
   renderCharThumbs();
+  tuneStyleDefaults();
   renderStylePanes();
   renderFontBoxes();
   applyConfig(assets.default, true);
@@ -519,6 +520,11 @@ function applyConfig(d, isDefault){
   const direct = ['category','title','categoryColor','titleColor','categoryStroke','titleStroke',
                   'categoryX','categoryY','titleX','charX','charY'];
   direct.forEach(k=>{ if(d[k] !== undefined && $(k)) $(k).value = d[k]; });
+
+  // 字体下拉必须跟着配置走，否则会停在列表第一项，一预览就换成别的字体
+  ['categoryFont','titleFont'].forEach(k=>{
+    if(d[k] !== undefined && $(k)) $(k).value = d[k];
+  });
 
   if(d.categorySize !== undefined) $('categorySize').value = d.categorySize;
   if(d.titleSize !== undefined) $('titleSize').value = d.titleSize;
@@ -686,17 +692,20 @@ function updatePager(total){
 
 function renderFontBoxes(){
   const friendly = {'WangHanZongWeiBei.ttf':'王汉宗魏碑', 'NotoSerifSC-Black.ttf':'思源宋体 Black'};
-  [['catFontBox','categoryFont'],['titleFontBox','titleFont']].forEach(([boxId, key])=>{
+  const defCfg = assets.default || {};
+  [['categoryFontBox','categoryFont','cat'],['titleFontBox','titleFont','title']].forEach(([boxId, key, kind])=>{
     const box = $(boxId); if(!box) return;
     box.innerHTML = '';
+    const cur = defCfg[key] || assets.fonts[0] || '';
     if(assets.fonts.length > 1){
       const sel = document.createElement('select'); sel.id = key;
       assets.fonts.forEach(n=>{
         const o = document.createElement('option');
         o.value = n; o.textContent = friendly[n] || n.replace(/\.[^.]+$/,'');
+        if(n === cur) o.selected = true;   // 默认选中的必须是后端认定的默认字体
         sel.appendChild(o);
       });
-      sel.oninput = ()=>{ recordHistory(); schedulePreview(); };
+      sel.oninput = ()=>{ recordHistory(); applyFontPreset(kind, sel.value); schedulePreview(); };
       box.appendChild(sel);
     }else{
       const s = document.createElement('span');
@@ -707,6 +716,22 @@ function renderFontBoxes(){
       box.appendChild(s); box.appendChild(h);
     }
   });
+}
+
+// 换字体时套用该字体自己的字号/字距/位置预设，否则换掉魏碑后文字会偏大、贴边
+function applyFontPreset(kind, fontName){
+  const p = (assets.presets || {})[fontName];
+  if(!p) return;
+  const set = (id, v)=>{ const el = $(id); if(el && v !== undefined) el.value = v; };
+  if(kind === 'cat'){
+    set('categorySize', p.catSize); set('categorySpacing', p.catSp);
+    set('categoryX', p.catX); set('categoryY', p.catY);
+  }else{
+    set('titleSize', p.titleSize); set('titleSpacing', p.titleSp);
+    set('titleX', p.titleX); set('titleBottom', p.titleBottom);
+  }
+  syncRangeNumbers();
+  toast('已套用「' + fontName.replace(/\.[^.]+$/,'') + '」的版面预设');
 }
 
 /* ============ 文字属性面板（动态生成） ============ */
@@ -722,6 +747,15 @@ const STYLE_DEFAULTS = {
               shadow:false, shadowColor:'#000000', shadowDx:10, shadowDy:12, shadowBlur:20,
               glow:false, glowColor:'#FFB400', glowRadius:20, maxWidth:0 }
 };
+
+// 面板里的默认字号/字距要跟着默认字体走，否则一旦样式缺字段就会退回魏碑的尺寸
+function tuneStyleDefaults(){
+  const d = assets.default || {};
+  const pc = (assets.presets || {})[d.categoryFont];
+  const pt = (assets.presets || {})[d.titleFont];
+  if(pc){ STYLE_DEFAULTS.category.size = pc.catSize; STYLE_DEFAULTS.category.spacing = pc.catSp; }
+  if(pt){ STYLE_DEFAULTS.title.size = pt.titleSize; STYLE_DEFAULTS.title.spacing = pt.titleSp; }
+}
 
 function stylePaneHTML(kind){
   const p = kind;

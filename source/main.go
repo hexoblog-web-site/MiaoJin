@@ -151,6 +151,7 @@ func handleAssets(w http.ResponseWriter, r *http.Request) {
 		"characters":  listFiles("characters"),
 		"fonts":       listFonts(),
 		"default":     defaultConfig(),
+		"presets":     fontPresets(),
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	json.NewEncoder(w).Encode(assets)
@@ -170,7 +171,30 @@ func listFonts() []string {
 		}
 	}
 	sort.Strings(names)
+	// 默认字体排在最前，界面上打开即是它
+	def := resolveDefaultFont()
+	for i, n := range names {
+		if n == def && i > 0 {
+			names[0], names[i] = names[i], names[0]
+			break
+		}
+	}
 	return names
+}
+
+// fontPresets 返回每个字体对应的版面预设（字号、字距、位置）。
+// 前端在切换字体时用它同步调整，避免换字体后文字偏大或贴边。
+func fontPresets() map[string]map[string]int {
+	out := map[string]map[string]int{}
+	for _, n := range listFonts() {
+		catSize, titleSize, catX, catY, titleX, titleBottom, catSp, titleSp := fontPreset(n)
+		out[n] = map[string]int{
+			"catSize": catSize, "titleSize": titleSize,
+			"catX": catX, "catY": catY, "titleX": titleX, "titleBottom": titleBottom,
+			"catSp": catSp, "titleSp": titleSp,
+		}
+	}
+	return out
 }
 
 // 安全取子目录文件，防目录穿越

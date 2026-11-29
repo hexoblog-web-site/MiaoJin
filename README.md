@@ -8,7 +8,7 @@
 
 一张背景　·　一个人物　·　两行大字　——　三十秒一张，也能一次出三百张
 
-[![Release](https://img.shields.io/badge/release-0.2.0-C8A046?style=flat-square)](https://github.com/hexoblog-web-site/MiaoJin/releases)
+[![Release](https://img.shields.io/badge/release-0.2.1-C8A046?style=flat-square)](https://github.com/hexoblog-web-site/MiaoJin/releases)
 [![Go](https://img.shields.io/badge/Go-1.21%2B-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
 [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)]()
 [![Size](https://img.shields.io/badge/exe-7.8%20MB-C8A046?style=flat-square)]()
@@ -212,6 +212,12 @@ MyFont.ttf
 > 字体只从本地 `fonts/` 目录读取，程序不会内置、上传或下载任何字体。
 
 ## 版本记录
+
+### 0.2.1 — 2026-11-29
+
+- 修复分类属性面板缺少字体下拉的问题（此前只有标题面板能换字体）
+- 修复界面打开后字体下拉未跟随默认字体、一预览就换成字库第一项的问题
+- 字体列表把默认字体排在首位；切换字体时自动套用该字体的字号、字距与位置预设
 
 ### 0.2.0 — 2026-11-29
 
