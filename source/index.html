@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>封面制作</title>
+<title>描金 MiaoJin 0.1.0</title>
 <style>
 :root{
   --bg:#eae5db; --panel:#fff; --soft:#faf8f4; --line:#e3ded3; --line2:#eee9e0;
@@ -18,7 +18,8 @@ svg{display:block}
 /* ================= 顶栏 ================= */
 .topbar{height:var(--topbar);flex:0 0 var(--topbar);display:flex;align-items:center;gap:6px;padding:0 10px 0 12px;background:var(--panel);border-bottom:1px solid var(--line);position:relative;z-index:30}
 .brand{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:.01em}
-.brand .logo{width:24px;height:24px;border-radius:6px;background:linear-gradient(160deg,#8c5a2b,#6b3f18);color:#F8D800;font-family:"WangHanZongWeiBei",serif;font-size:15px;display:flex;align-items:center;justify-content:center;line-height:1}
+.brand .logo{width:24px;height:24px;border-radius:6px;background:linear-gradient(160deg,#8c5a2b,#6b3f18);color:#FFDE01;font-family:"WangHanZongWeiBei",serif;font-size:15px;display:flex;align-items:center;justify-content:center;line-height:1}
+.brand .ver{font-size:10px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:1px 6px;letter-spacing:0}
 .tsep{width:1px;height:18px;background:var(--line);margin:0 6px}
 .spacer{flex:1}
 .icon-btn{width:30px;height:30px;border:1px solid transparent;background:transparent;border-radius:6px;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.14s;padding:0}
@@ -224,7 +225,7 @@ input[type=range]{width:100%;height:16px;accent-color:var(--accent);margin:0;cur
 <div class="app">
 
   <header class="topbar">
-    <div class="brand"><span class="logo">封</span><span>封面制作</span></div>
+    <div class="brand"><span class="logo">描</span><span>描金</span><span class="ver">0.1.0</span></div>
     <div class="tsep"></div>
     <button class="icon-btn" id="undoBtn" title="撤销 (Ctrl+Z)" disabled>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6.5a3.5 3.5 0 010 7H7"/><path d="M5.5 4.5L3 7l2.5 2.5"/></svg>
