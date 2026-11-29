@@ -5,10 +5,11 @@ import urllib.request
 
 TOK = os.environ["GH_TOK"]
 REPO = "hexoblog-web-site/MiaoJin"
-TAG = "v1.0.0"
-EXE = r"C:\Users\Administrator\Desktop\fengmian\miaojin.exe"
+TAG = "v0.1.0"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXE = os.path.join(ROOT, "miaojin.exe")
 
-BODY = """**描金 v1.0.0** —— 第一个版本。
+BODY = """**描金 v0.1.0** —— 第一个公开版本。
 
 给一张背景、一个人物、两行大字，三十秒出一张 1920×1080 的封面。
 
@@ -52,7 +53,7 @@ def api(method, url, data=None, raw=None, ctype="application/json"):
 rel = api("POST", "https://api.github.com/repos/%s/releases" % REPO, {
     "tag_name": TAG,
     "target_commitish": "main",
-    "name": "描金 v1.0.0",
+    "name": "描金 v0.1.0",
     "body": BODY,
     "draft": False,
     "prerelease": False,
