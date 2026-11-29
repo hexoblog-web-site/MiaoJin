@@ -23,8 +23,8 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/sys/windows"
 	xdraw "golang.org/x/image/draw"
+	"golang.org/x/sys/windows"
 )
 
 //go:embed index.html
@@ -37,6 +37,13 @@ var (
 
 func main() {
 	windows.SetConsoleOutputCP(65001)
+
+	// 命令行批量模式：带 --batch 时不出界面，直接出图
+	if len(os.Args) > 1 {
+		if code, handled := runCLI(os.Args[1:]); handled {
+			os.Exit(code)
+		}
+	}
 
 	exe, err := os.Executable()
 	if err != nil {
@@ -295,8 +302,14 @@ func handlePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	latestPreview = data
+	missing := CheckConfigGlyphs(cfg, baseDir)
+	if missing == nil {
+		missing = []string{}
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	fmt.Fprintf(w, `{"ok":true,"size":%d}`, len(data))
+	json.NewEncoder(w).Encode(map[string]any{
+		"ok": true, "size": len(data), "missing": missing,
+	})
 }
 
 func handlePreviewImage(w http.ResponseWriter, r *http.Request) {
@@ -348,8 +361,14 @@ func handleSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	latestPreview = data
+	missing := CheckConfigGlyphs(cfg, baseDir)
+	if missing == nil {
+		missing = []string{}
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	fmt.Fprintf(w, `{"ok":true,"path":%q,"size":%d}`, outPath, len(data))
+	json.NewEncoder(w).Encode(map[string]any{
+		"ok": true, "path": outPath, "size": len(data), "missing": missing,
+	})
 }
 
 func handleQuit(w http.ResponseWriter, r *http.Request) {

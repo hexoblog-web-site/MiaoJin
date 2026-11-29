@@ -7,8 +7,8 @@ import (
 	"math"
 	"strings"
 
-	"golang.org/x/image/font"
 	xdraw "golang.org/x/image/draw"
+	"golang.org/x/image/font"
 	"golang.org/x/image/math/fixed"
 )
 
@@ -24,8 +24,8 @@ type TextStyle struct {
 	Skew        float64 `json:"skew"`       // 倾斜（正数右倾）
 	Opacity     float64 `json:"opacity"`    // 0..1
 	Fill        string  `json:"fill"`
-	Fill2       string  `json:"fill2"`        // 第二色，非空则渐变
-	GradAngle   float64 `json:"gradAngle"`    // 渐变角度（度，0=自上而下）
+	Fill2       string  `json:"fill2"`     // 第二色，非空则渐变
+	GradAngle   float64 `json:"gradAngle"` // 渐变角度（度，0=自上而下）
 	Stroke      string  `json:"stroke"`
 	StrokeWidth int     `json:"strokeWidth"`
 	StrokePos   string  `json:"strokePos"` // outside / center / inside
@@ -86,14 +86,14 @@ func (s *TextStyle) normalize() {
 /* ============ 布局 ============ */
 
 type textLayout struct {
-	lines   []string
-	widths  []int // 每行（列）像素宽
-	lineH   float64
-	blockW  int
-	blockH  int
-	isVert  bool
-	ascent  float64
-	visH    float64
+	lines  []string
+	widths []int // 每行（列）像素宽
+	lineH  float64
+	blockW int
+	blockH int
+	isVert bool
+	ascent float64
+	visH   float64
 }
 
 // 逐字测量宽度（含字间距）
@@ -455,6 +455,7 @@ func drawStyledText(canvas *image.RGBA, text string, st TextStyle, anchorX, anch
 		return nil
 	}
 	st.normalize()
+	cw, ch := canvas.Bounds().Dx(), canvas.Bounds().Dy()
 	face, err := fc.get(fontPath, st.Size)
 	if err != nil {
 		return err
@@ -478,7 +479,7 @@ func drawStyledText(canvas *image.RGBA, text string, st TextStyle, anchorX, anch
 
 	layerW := lay.blockW + pad*2
 	layerH := lay.blockH + pad*2
-	if layerW <= 0 || layerH <= 0 || layerW > canvasW*2 || layerH > canvasH*2 {
+	if layerW <= 0 || layerH <= 0 || layerW > cw*2 || layerH > ch*2 {
 		return nil
 	}
 
@@ -503,7 +504,7 @@ func drawStyledText(canvas *image.RGBA, text string, st TextStyle, anchorX, anch
 				aw = float64(adv.Ceil())
 			}
 			cx := x - aw/2
-			cy := y + float64(st.Size)/2 + (lay.ascent-lay.visH/2)
+			cy := y + float64(st.Size)/2 + (lay.ascent - lay.visH/2)
 			d.Dot = fixed.P(int(cx+0.5), int(cy+0.5))
 			d.DrawString(string(r))
 			y += colH
@@ -644,11 +645,11 @@ func drawStyledText(canvas *image.RGBA, text string, st TextStyle, anchorX, anch
 	// 逆变换逐像素采样
 	inv := 1 / (cosA*cosA + sinA*sinA)
 	for py := y0; py < y1; py++ {
-		if py < 0 || py >= canvasH {
+		if py < 0 || py >= ch {
 			continue
 		}
 		for px := x0; px < x1; px++ {
-			if px < 0 || px >= canvasW {
+			if px < 0 || px >= cw {
 				continue
 			}
 			dx, dy := float64(px)-cx, float64(py)-cy

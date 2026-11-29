@@ -8,6 +8,7 @@ import (
 	"image/draw"
 	"image/jpeg"
 	stdpng "image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/webp"
 )
 
@@ -59,10 +61,106 @@ type CoverConfig struct {
 	LetterSpacing       int     `json:"letterSpacing"`
 	AutoLayout          bool    `json:"autoLayout"`
 	Quality             int     `json:"quality"`
+	Width               int     `json:"width"`
+	Height              int     `json:"height"`
 
 	// 新版完整样式（优先于上面的扁平字段）
 	CategoryStyle TextStyle `json:"categoryStyle"`
 	TitleStyle    TextStyle `json:"titleStyle"`
+}
+
+// 版面基准：所有默认坐标、字号都按 1920×1080 标定，换尺寸时整体等比缩放
+const (
+	baseW = 1920
+	baseH = 1080
+)
+
+type SizePreset struct {
+	Name string `json:"name"`
+	W    int    `json:"w"`
+	H    int    `json:"h"`
+}
+
+var sizePresets = []SizePreset{
+	{"横版 16:9 · 1920×1080", 1920, 1080},
+	{"竖版 3:4 · 1080×1440", 1080, 1440},
+	{"竖版 9:16 · 1080×1920", 1080, 1920},
+	{"竖版 3:4 · 1440×1920", 1440, 1920},
+	{"方图 1:1 · 1440×1440", 1440, 1440},
+}
+
+// 解析 "1080x1440" 这类尺寸串，也接受预设名
+func parseSize(s string) (int, int, bool) {
+	s = strings.TrimSpace(strings.ToLower(s))
+	if s == "" {
+		return baseW, baseH, true
+	}
+	for _, p := range sizePresets {
+		if strings.ToLower(p.Name) == s {
+			return p.W, p.H, true
+		}
+	}
+	parts := strings.FieldsFunc(s, func(r rune) bool { return r == 'x' || r == '*' || r == '×' || r == ':' })
+	if len(parts) == 2 {
+		w, e1 := strconv.Atoi(strings.TrimSpace(parts[0]))
+		h, e2 := strconv.Atoi(strings.TrimSpace(parts[1]))
+		if e1 == nil && e2 == nil && w >= 200 && h >= 200 && w <= 8000 && h <= 8000 {
+			return w, h, true
+		}
+	}
+	return 0, 0, false
+}
+
+func (c CoverConfig) dims() (int, int) {
+	if c.Width <= 0 || c.Height <= 0 {
+		return baseW, baseH
+	}
+	return c.Width, c.Height
+}
+
+// scaleConfig 把以 1920×1080 标定的版面参数缩放到目标尺寸。
+// 横向量（字号、X、字距、描边、缩放）按宽度比缩，纵向量（Y、距底）按高度比缩，
+// 这样竖版、方图也能保持参考图的留白比例。
+func scaleConfig(cfg CoverConfig, w, h int) CoverConfig {
+	if w == baseW && h == baseH {
+		return cfg
+	}
+	kx := float64(w) / baseW
+	ky := float64(h) / baseH
+	fx := func(v int) int { return int(math.Round(float64(v) * kx)) }
+	fy := func(v int) int { return int(math.Round(float64(v) * ky)) }
+
+	cfg.CategorySize = fx(cfg.CategorySize)
+	cfg.TitleSize = fx(cfg.TitleSize)
+	cfg.CategorySpacing = fx(cfg.CategorySpacing)
+	cfg.TitleSpacing = fx(cfg.TitleSpacing)
+	cfg.LetterSpacing = fx(cfg.LetterSpacing)
+	cfg.StrokeWidth = fx(cfg.StrokeWidth)
+	cfg.CategoryStrokeWidth = fx(cfg.CategoryStrokeWidth)
+	cfg.TitleStrokeWidth = fx(cfg.TitleStrokeWidth)
+	cfg.CategoryX = fx(cfg.CategoryX)
+	cfg.TitleX = fx(cfg.TitleX)
+	cfg.CategoryY = fy(cfg.CategoryY)
+	cfg.TitleY = fy(cfg.TitleY)
+	cfg.TitleBottom = fy(cfg.TitleBottom)
+	cfg.CharX = fx(cfg.CharX)
+	cfg.CharY = fy(cfg.CharY)
+	cfg.CharScale = cfg.CharScale * kx
+
+	scaleStyle := func(s TextStyle) TextStyle {
+		s.Size = fx(s.Size)
+		s.Spacing = fx(s.Spacing)
+		s.StrokeWidth = fx(s.StrokeWidth)
+		s.MaxWidth = fx(s.MaxWidth)
+		s.ShadowDX = fx(s.ShadowDX)
+		s.ShadowDY = fy(s.ShadowDY)
+		s.ShadowBlur = fx(s.ShadowBlur)
+		s.GlowRadius = fx(s.GlowRadius)
+		return s
+	}
+	cfg.CategoryStyle = scaleStyle(cfg.CategoryStyle)
+	cfg.TitleStyle = scaleStyle(cfg.TitleStyle)
+	return cfg
 }
 
 // 随仓库分发的字体（SIL OFL 1.1，可自由传播）
@@ -99,7 +197,7 @@ func fontPreset(fontName string) (catSize, titleSize, catX, catY, titleX, titleB
 		return 242, 311, 210, 182, 919, 90, -12, -3
 	}
 	// 思源宋体 Black：字面饱满、下方留白多
-	return 225, 295, 251, 215, 937, 15, -10, -2
+	return 225, 295, 251, 215, 937, 78, -10, -2
 }
 
 // 默认配置（对齐本人常用版面：金 #FFDE01 + 16px 黑描边，分类紧排贴左上）
@@ -310,15 +408,17 @@ func dilateMask(src *image.Alpha, radius int) *image.Alpha {
 	return dst
 }
 
-// 自适应排版：以用户设置的字号为基准，字数过多时自动缩小防止溢出画布
-func autoLayout(text string, baseSize, spacing int) (int, int) {
+// 自适应排版：以用户设置的字号为基准，字数过多时自动缩小防止溢出画布。
+// maxTotal 为可用总宽度（基准 1920 宽时取 1600，留出两侧边距）。
+func autoLayout(text string, baseSize, spacing, maxTotal int) (int, int) {
 	n := utf8.RuneCountInString(text)
 	if baseSize <= 0 {
 		baseSize = 200
 	}
+	if maxTotal <= 0 {
+		maxTotal = baseW * 5 / 6
+	}
 	size := baseSize
-	// 画布宽 1920，预留边距后按 1600 计算，超宽则等比缩小
-	const maxTotal = 1600
 	if n*size > maxTotal {
 		size = maxTotal / n
 	}
@@ -381,16 +481,22 @@ func renderCover(cfg CoverConfig, baseDir string, fc *fontCache) (image.Image, e
 	renderMu.Lock()
 	defer renderMu.Unlock()
 
+	// 画布尺寸：renderCover 按配置里的坐标原样绘制，
+	// 需要从 1920×1080 基准换算到别的画幅时，由调用方先做 scaleConfig。
+	canvasW, canvasH := cfg.dims()
+
 	// 背景
 	canvas := image.NewRGBA(image.Rect(0, 0, canvasW, canvasH))
 	bgPath := filepath.Join(baseDir, "background", filepath.Base(cfg.Background))
+	// 缓存键必须带尺寸：换画幅后同一张背景的缩放结果不同，共用缓存会错位
+	bgKey := fmt.Sprintf("%s|%dx%d", cfg.Background, canvasW, canvasH)
 	if cfg.Background != "" {
-		if bgCacheName == cfg.Background && bgCacheImg != nil {
+		if bgCacheName == bgKey && bgCacheImg != nil {
 			copy(canvas.Pix, bgCacheImg.Pix)
 		} else if src, err := decodeLocalImage(bgPath); err == nil {
 			xdraw.CatmullRom.Scale(canvas, canvas.Bounds(), src, src.Bounds(), draw.Over, nil)
 			bgCacheImg = cloneRGBA(canvas)
-			bgCacheName = cfg.Background
+			bgCacheName = bgKey
 		} else {
 			draw.Draw(canvas, canvas.Bounds(), image.NewUniform(color.RGBA{240, 235, 225, 255}), image.Point{}, draw.Src)
 		}
@@ -460,8 +566,9 @@ func renderCover(cfg CoverConfig, baseDir string, fc *fontCache) (image.Image, e
 	catSize, catSpacing := catBaseSize, catSpacingBase
 	titleSize, titleSpacing := titleBaseSize, titleSpacingBase
 	if cfg.AutoLayout {
-		catSize, catSpacing = autoLayout(cfg.Category, catBaseSize, catSpacingBase)
-		titleSize, titleSpacing = autoLayout(cfg.Title, titleBaseSize, titleSpacingBase)
+		usable := canvasW * 5 / 6
+		catSize, catSpacing = autoLayout(cfg.Category, catBaseSize, catSpacingBase, usable)
+		titleSize, titleSpacing = autoLayout(cfg.Title, titleBaseSize, titleSpacingBase, usable)
 	}
 
 	strokeCatW := cfg.CategoryStrokeWidth
@@ -520,8 +627,96 @@ func renderCover(cfg CoverConfig, baseDir string, fc *fontCache) (image.Image, e
 	return canvas, nil
 }
 
-// 编码 JPEG 并控制大小：在 [minQ, quality] 间二分搜索最高可用质量。
-// 细节多的图（人物 + 山水 + 描边字）即便质量 28 也有 270KB，所以下限放到 6，
+// ---- 缺字检测 ----
+// Go 的字体渲染遇到字库里没有的字形不会报错，直接画空白。
+// 换字体（尤其是繁体字集）时容易出现「图看着正常、其实丢了两个字」，这里提前查一遍。
+
+var (
+	glyphMu    sync.Mutex
+	glyphFonts = map[string]*sfnt.Font{}
+)
+
+// 解析字体并缓存，供缺字检查复用
+func glyphFont(path string) *sfnt.Font {
+	glyphMu.Lock()
+	defer glyphMu.Unlock()
+	if f, ok := glyphFonts[path]; ok {
+		return f
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	parsed, err := opentype.Parse(data)
+	if err != nil {
+		return nil
+	}
+	glyphFonts[path] = parsed
+	return parsed
+}
+
+// missingGlyphs 返回 text 中该字体缺失的字符（去重、保持出现顺序）
+func missingGlyphs(text, fontPath string) []string {
+	if strings.TrimSpace(text) == "" || fontPath == "" {
+		return nil
+	}
+	f := glyphFont(fontPath)
+	if f == nil {
+		return nil
+	}
+	glyphMu.Lock()
+	defer glyphMu.Unlock()
+
+	var buf sfnt.Buffer
+	var out []string
+	seen := map[rune]bool{}
+	for _, r := range text {
+		if r == ' ' || r == '\n' || r == '\t' || r == '\u3000' {
+			continue
+		}
+		if seen[r] {
+			continue
+		}
+		seen[r] = true
+		idx, err := f.GlyphIndex(&buf, r)
+		if err != nil || idx == 0 {
+			out = append(out, string(r))
+		}
+	}
+	return out
+}
+
+// 按配置解析实际会用的字体文件：优先分类/标题字体，其次 FontFile，最后默认字体
+func resolveFontPath(name, fallback, baseDir string) string {
+	if name != "" {
+		if p := filepath.Join(baseDir, "fonts", filepath.Base(name)); fileExists(p) {
+			return p
+		}
+	}
+	if fallback != "" {
+		if p := filepath.Join(baseDir, "fonts", filepath.Base(fallback)); fileExists(p) {
+			return p
+		}
+	}
+	return filepath.Join(baseDir, "fonts", resolveDefaultFont())
+}
+
+// CheckConfigGlyphs 检查分类与标题在该配置下缺哪些字，返回去重后的字符列表
+func CheckConfigGlyphs(cfg CoverConfig, baseDir string) []string {
+	catFont := resolveFontPath(cfg.CategoryFont, cfg.FontFile, baseDir)
+	titleFont := resolveFontPath(cfg.TitleFont, cfg.FontFile, baseDir)
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range append(missingGlyphs(cfg.Category, catFont), missingGlyphs(cfg.Title, titleFont)...) {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// 编码 JPEG 并控制大小：在 [minQ, quality] 间二分搜索最高可用质量。// 细节多的图（人物 + 山水 + 描边字）即便质量 28 也有 270KB，所以下限放到 6，
 // 否则会出现「界面写着 200KB、实际导出 270KB」的情况。
 func encodeJPEG(img image.Image, quality int) ([]byte, error) {
 	if quality <= 0 {

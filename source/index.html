@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>描金 MiaoJin 0.1.0</title>
+<title>描金 MiaoJin 0.2.0</title>
 <style>
 :root{
   --bg:#eae5db; --panel:#fff; --soft:#faf8f4; --line:#e3ded3; --line2:#eee9e0;
@@ -137,6 +137,12 @@ svg{display:block}
 .mini-field:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}
 .mini-field>span{font-size:11px;color:var(--muted);flex:0 0 auto}
 .mini-field input{flex:1;min-width:0;border:none;outline:none;font-family:inherit;font-size:14px;color:var(--ink);background:transparent;padding:0}
+.size-sel{border:1px solid var(--line2);background:#fff;color:var(--ink);font-size:11px;padding:1px 4px;border-radius:5px;cursor:pointer;outline:none}
+.size-sel:hover{border-color:var(--line)}
+.glyph-warn{display:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:40;
+  background:#c0392b;color:#fff;font-size:12px;line-height:1.4;padding:5px 14px;border-radius:14px;
+  box-shadow:0 4px 14px rgba(192,57,43,.35);max-width:80%;text-align:center}
+.glyph-warn.show{display:block}
 .stage-foot{flex:0 0 auto;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);height:16px}
 .stage-foot .dot{opacity:.5}
 
@@ -225,7 +231,7 @@ input[type=range]{width:100%;height:16px;accent-color:var(--accent);margin:0;cur
 <div class="app">
 
   <header class="topbar">
-    <div class="brand"><span class="logo">描</span><span>描金</span><span class="ver">0.1.0</span></div>
+    <div class="brand"><span class="logo">描</span><span>描金</span><span class="ver">0.2.0</span></div>
     <div class="tsep"></div>
     <button class="icon-btn" id="undoBtn" title="撤销 (Ctrl+Z)" disabled>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6.5a3.5 3.5 0 010 7H7"/><path d="M5.5 4.5L3 7l2.5 2.5"/></svg>
@@ -281,6 +287,7 @@ input[type=range]{width:100%;height:16px;accent-color:var(--accent);margin:0;cur
     </aside>
 
     <main class="stage">
+      <div class="glyph-warn" id="glyphWarn"></div>
       <div class="canvas-wrap" id="canvasWrap">
         <div class="canvas-inner" id="canvasInner">
           <img id="canvasImg" src="/preview.jpg" alt="封面预览">
@@ -317,6 +324,7 @@ input[type=range]{width:100%;height:16px;accent-color:var(--accent);margin:0;cur
       </div>
 
       <div class="stage-foot" id="stageFoot">
+        <select class="size-sel" id="sizeSel" title="出图画幅"></select><span class="dot">·</span>
         <span id="ratioInfo">1920 × 1080</span><span class="dot">·</span>
         <span>拖动人物可移动、拖四角缩放；双击画布文字可直接编辑</span>
       </div>
@@ -366,7 +374,14 @@ input[type=range]{width:100%;height:16px;accent-color:var(--accent);margin:0;cur
 
 <script>
 const $ = id => document.getElementById(id);
-const CANVAS_W = 1920, CANVAS_H = 1080;
+let canvasW = 1920, canvasH = 1080;
+const SIZE_PRESETS = [
+  {name:"横版 16:9 · 1920×1080", w:1920, h:1080},
+  {name:"竖版 3:4 · 1080×1440", w:1080, h:1440},
+  {name:"竖版 9:16 · 1080×1920", w:1080, h:1920},
+  {name:"竖版 3:4 · 1440×1920", w:1440, h:1920},
+  {name:"方图 1:1 · 1440×1440", w:1440, h:1440}
+];
 let assets = {backgrounds:[], characters:[], fonts:[], default:{}};
 let currentCfg = {background:'', character:''};
 let selectedObj = 'background';
@@ -384,6 +399,69 @@ function toast(msg){
 }
 function clamp(v, lo, hi){ return Math.min(hi, Math.max(lo, v)); }
 
+/* ============ 缺字提示 ============ */
+function showGlyphWarn(list){
+  const el = $('glyphWarn');
+  if(!el) return;
+  if(!list || !list.length){ el.classList.remove('show'); el.textContent = ''; return; }
+  el.textContent = '当前字体缺这些字：' + list.join(' ') + '　换字体或改标题';
+  el.classList.add('show');
+}
+
+/* ============ 画幅 ============ */
+function initSizeSelect(){
+  const sel = $('sizeSel');
+  if(!sel) return;
+  sel.innerHTML = SIZE_PRESETS.map((p,i)=>'<option value="'+i+'">'+p.name+'</option>').join('');
+  sel.value = '0';
+  sel.addEventListener('change', ()=>{
+    const p = SIZE_PRESETS[parseInt(sel.value,10)] || SIZE_PRESETS[0];
+    setCanvasSize(p.w, p.h);
+  });
+}
+
+// 以 1920×1080 默认版面为基准，等比换算到新画幅
+function scaleBaseConfig(w, h){
+  const kx = w / 1920, ky = h / 1080;
+  const fx = v => Math.round((v || 0) * kx);
+  const fy = v => Math.round((v || 0) * ky);
+  const base = JSON.parse(JSON.stringify(assets.default || {}));
+  base.width = w; base.height = h;
+  base.categorySize = fx(base.categorySize);
+  base.titleSize = fx(base.titleSize);
+  base.categorySpacing = fx(base.categorySpacing);
+  base.titleSpacing = fx(base.titleSpacing);
+  base.categoryStrokeWidth = fx(base.categoryStrokeWidth);
+  base.titleStrokeWidth = fx(base.titleStrokeWidth);
+  base.categoryX = fx(base.categoryX);
+  base.titleX = fx(base.titleX);
+  base.categoryY = fy(base.categoryY);
+  base.titleBottom = fy(base.titleBottom);
+  base.charX = fx(base.charX);
+  base.charY = fy(base.charY);
+  base.charScale = (base.charScale || 0.5) * kx;
+  ['categoryStyle','titleStyle'].forEach(k=>{
+    const st = base[k]; if(!st) return;
+    if(st.size) st.size = fx(st.size);
+    if(st.spacing) st.spacing = fx(st.spacing);
+    if(st.strokeWidth) st.strokeWidth = fx(st.strokeWidth);
+    if(st.shadowDx) st.shadowDx = fx(st.shadowDx);
+    if(st.shadowDy) st.shadowDy = fy(st.shadowDy);
+    if(st.shadowBlur) st.shadowBlur = fx(st.shadowBlur);
+    if(st.glowRadius) st.glowRadius = fx(st.glowRadius);
+    if(st.maxWidth) st.maxWidth = fx(st.maxWidth);
+  });
+  return base;
+}
+
+function setCanvasSize(w, h){
+  canvasW = w; canvasH = h;
+  applyConfig(scaleBaseConfig(w, h), false);
+  fitCanvas();
+  schedulePreview();
+  toast('画幅 ' + w + ' × ' + h + ' 已按比例重排');
+}
+
 /* ============ 画布尺寸自适应 ============ */
 function fitCanvas(){
   const stage = document.querySelector('.stage');
@@ -395,15 +473,15 @@ function fitCanvas(){
   const footH = $('stageFoot').offsetHeight || 16;
   const availH = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - barH - footH - 20;
   if(availW <= 0 || availH <= 0) return;
-  let w = availW, h = w * CANVAS_H / CANVAS_W;
-  if(h > availH){ h = availH; w = h * CANVAS_W / CANVAS_H; }
+  let w = availW, h = w * canvasH / canvasW;
+  if(h > availH){ h = availH; w = h * canvasW / canvasH; }
   w = Math.floor(w); h = Math.floor(h);
   wrap.style.height = h + 'px';
   const inner = $('canvasInner');
   inner.style.width = w + 'px';
   inner.style.height = h + 'px';
   $('stageBar').style.width = w + 'px';
-  $('ratioInfo').textContent = CANVAS_W + ' × ' + CANVAS_H + '  ·  ' + Math.round(w / CANVAS_W * 100) + '%';
+  $('ratioInfo').textContent = canvasW + ' × ' + canvasH + '  ·  ' + Math.round(w / canvasW * 100) + '%';
   updateCharBox(); updateTextBox();
 }
 
@@ -984,6 +1062,8 @@ function collectConfig(){
     titleSpacing: parseInt($('titleSpacing').value) || 0,
     autoLayout: $('autoLayout').checked,
     quality: 85,
+    width: canvasW,
+    height: canvasH,
     categoryStyle: collectStyle('category'),
     titleStyle: collectStyle('title')
   };
@@ -1010,8 +1090,11 @@ async function refreshPreview(){
       body: JSON.stringify(collectConfig())
     });
     if(!res.ok) throw new Error(await res.text());
-    await res.json();
-    if(token === previewToken) $('canvasImg').src = '/preview.jpg?t=' + Date.now();
+    const info = await res.json();
+    if(token === previewToken){
+      showGlyphWarn(info.missing);
+      $('canvasImg').src = '/preview.jpg?t=' + Date.now();
+    }
   }catch(e){
     if(token === previewToken) toast('预览失败：' + e.message);
   }finally{
@@ -1210,7 +1293,7 @@ $('nextPage').onclick = ()=>{ charPage++; renderCharThumbs(); };
 /* ============ 画面坐标系 ============ */
 function toCanvas(e){
   const r = $('canvasInner').getBoundingClientRect();
-  return { x:(e.clientX - r.left) / (r.width / CANVAS_W), y:(e.clientY - r.top) / (r.height / CANVAS_H) };
+  return { x:(e.clientX - r.left) / (r.width / canvasW), y:(e.clientY - r.top) / (r.height / canvasH) };
 }
 
 function getCharParams(){
@@ -1237,17 +1320,17 @@ function updateCharBox(){
   }
   const p = getCharParams();
   const S = 2000 * p.scale;
-  box.style.left   = (p.x / CANVAS_W * 100) + '%';
-  box.style.top    = (p.y / CANVAS_H * 100) + '%';
-  box.style.width  = (S / CANVAS_W * 100) + '%';
-  box.style.height = (S / CANVAS_H * 100) + '%';
+  box.style.left   = (p.x / canvasW * 100) + '%';
+  box.style.top    = (p.y / canvasH * 100) + '%';
+  box.style.width  = (S / canvasW * 100) + '%';
+  box.style.height = (S / canvasH * 100) + '%';
   box.classList.add('show');
 
   // 按钮定位：取选框与画布的交集，夹在可视区内
   const W = $('canvasInner').clientWidth, H = $('canvasInner').clientHeight;
   const AW = 28, M = 6;
-  const bx = p.x / CANVAS_W * W, by = p.y / CANVAS_H * H;
-  const bw = S / CANVAS_W * W, bh = S / CANVAS_H * H;
+  const bx = p.x / canvasW * W, by = p.y / canvasH * H;
+  const bw = S / canvasW * W, bh = S / canvasH * H;
   const cRight  = clamp(bx + bw, AW + M, W - M);
   const cTop    = clamp(by, M, H - M - AW);
   const cBottom = clamp(by + bh, M + AW, H - M);
@@ -1315,7 +1398,7 @@ function textBoxRect(which){
   }
   const cx = parseInt($('titleX').value) || 0;
   const bottom = parseInt($('titleBottom').value) || 0;
-  const baseY = CANVAS_H - bottom;
+  const baseY = canvasH - bottom;
   return { x: blockLeft(which, m, cx) - pad, y: baseY - m.h - pad, w: m.w + pad * 2, h: m.h + pad * 2, m: m };
 }
 function updateTextBox(){
@@ -1331,10 +1414,10 @@ function updateTextBox(){
     $('textTools').classList.remove('show');
     return;
   }
-  box.style.left   = (r.x / CANVAS_W * 100) + '%';
-  box.style.top    = (r.y / CANVAS_H * 100) + '%';
-  box.style.width  = (r.w / CANVAS_W * 100) + '%';
-  box.style.height = (r.h / CANVAS_H * 100) + '%';
+  box.style.left   = (r.x / canvasW * 100) + '%';
+  box.style.top    = (r.y / canvasH * 100) + '%';
+  box.style.width  = (r.w / canvasW * 100) + '%';
+  box.style.height = (r.h / canvasH * 100) + '%';
   box.classList.add('show');
   updateTextTools(r);
 }
@@ -1345,8 +1428,8 @@ function updateTextTools(r){
   if(!r){ tb.classList.remove('show'); return; }
   tb.classList.add('show');
   const W = $('canvasInner').clientWidth, H = $('canvasInner').clientHeight;
-  const bx = r.x / CANVAS_W * W, by = r.y / CANVAS_H * H;
-  const bw = r.w / CANVAS_W * W, bh = r.h / CANVAS_H * H;
+  const bx = r.x / canvasW * W, by = r.y / canvasH * H;
+  const bw = r.w / canvasW * W, bh = r.h / canvasH * H;
   const tw = tb.offsetWidth, th = tb.offsetHeight, M = 6;
   let left = bx + bw / 2 - tw / 2;
   left = clamp(left, M, Math.max(M, W - tw - M));
@@ -1405,8 +1488,8 @@ const SNAP_DIST = 14;
 function showGuide(axis, on, pos){
   const el = axis === 'v' ? $('guideV') : $('guideH');
   if(on && pos !== undefined){
-    if(axis === 'v') el.style.left = (pos / CANVAS_W * 100) + '%';
-    else el.style.top = (pos / CANVAS_H * 100) + '%';
+    if(axis === 'v') el.style.left = (pos / canvasW * 100) + '%';
+    else el.style.top = (pos / canvasH * 100) + '%';
   }
   el.classList.toggle('on', !!on);
 }
@@ -1416,7 +1499,7 @@ function otherTextCenterY(which){
   const m = textMetrics(other);
   if(!m) return null;
   if(other === 'category') return parseFloat($('categoryY').value) || 0;
-  return (CANVAS_H - (parseFloat($('titleBottom').value) || 0)) - m.h / 2;
+  return (canvasH - (parseFloat($('titleBottom').value) || 0)) - m.h / 2;
 }
 
 $('textBox').addEventListener('mousedown', e=>{
@@ -1448,15 +1531,15 @@ function onTextDrag(e){
   if(s.which === 'category'){
     let nx = s.origX + dx;
     let centerX = nx + s.offsetX;
-    if(Math.abs(centerX - CANVAS_W / 2) <= SNAP_DIST){
-      nx += CANVAS_W / 2 - centerX;
-      showGuide('v', true, CANVAS_W / 2);
+    if(Math.abs(centerX - canvasW / 2) <= SNAP_DIST){
+      nx += canvasW / 2 - centerX;
+      showGuide('v', true, canvasW / 2);
     }else showGuide('v', false);
 
     let ny = s.origY + dy;
     const oy = otherTextCenterY('category');
-    if(Math.abs(ny - CANVAS_H / 2) <= SNAP_DIST){
-      ny = CANVAS_H / 2; showGuide('h', true, CANVAS_H / 2);
+    if(Math.abs(ny - canvasH / 2) <= SNAP_DIST){
+      ny = canvasH / 2; showGuide('h', true, canvasH / 2);
     }else if(oy !== null && Math.abs(ny - oy) <= SNAP_DIST){
       ny = oy; showGuide('h', true, oy);
     }else showGuide('h', false);
@@ -1466,18 +1549,18 @@ function onTextDrag(e){
   }else{
     let nx = s.origX + dx;
     let centerX = nx + s.offsetX;
-    if(Math.abs(centerX - CANVAS_W / 2) <= SNAP_DIST){
-      nx += CANVAS_W / 2 - centerX;
-      showGuide('v', true, CANVAS_W / 2);
+    if(Math.abs(centerX - canvasW / 2) <= SNAP_DIST){
+      nx += canvasW / 2 - centerX;
+      showGuide('v', true, canvasW / 2);
     }else showGuide('v', false);
 
     let nBottom = s.origY - dy;
-    let centerY = (CANVAS_H - nBottom) - s.h / 2;
+    let centerY = (canvasH - nBottom) - s.h / 2;
     const oy = otherTextCenterY('title');
-    if(Math.abs(centerY - CANVAS_H / 2) <= SNAP_DIST){
-      nBottom = CANVAS_H - (CANVAS_H / 2 + s.h / 2); showGuide('h', true, CANVAS_H / 2);
+    if(Math.abs(centerY - canvasH / 2) <= SNAP_DIST){
+      nBottom = canvasH - (canvasH / 2 + s.h / 2); showGuide('h', true, canvasH / 2);
     }else if(oy !== null && Math.abs(centerY - oy) <= SNAP_DIST){
-      nBottom = CANVAS_H - (oy + s.h / 2); showGuide('h', true, oy);
+      nBottom = canvasH - (oy + s.h / 2); showGuide('h', true, oy);
     }else showGuide('h', false);
 
     $('titleX').value = Math.round(nx);
@@ -1650,6 +1733,7 @@ document.addEventListener('keydown', e=>{
 
 /* ============ 启动 ============ */
 new ResizeObserver(fitCanvas).observe(document.querySelector('.stage'));
+initSizeSelect();
 window.addEventListener('resize', fitCanvas);
 fitCanvas();
 loadAssets();
