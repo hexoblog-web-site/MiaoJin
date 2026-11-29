@@ -607,7 +607,7 @@ function updatePager(total){
 }
 
 function renderFontBoxes(){
-  const friendly = {'WangHanZongWeiBei.ttf':'王汉宗魏碑'};
+  const friendly = {'WangHanZongWeiBei.ttf':'王汉宗魏碑', 'NotoSerifSC-Black.ttf':'思源宋体 Black'};
   [['catFontBox','categoryFont'],['titleFontBox','titleFont']].forEach(([boxId, key])=>{
     const box = $(boxId); if(!box) return;
     box.innerHTML = '';

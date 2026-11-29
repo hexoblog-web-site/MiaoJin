@@ -26,3 +26,7 @@ Thumbs.db
 # 临时备份
 *~
 *.exe~
+
+# 本地自有字体（版权不在本仓库，且不进版本库）
+fonts/WangHanZongWeiBei.ttf
+fonts/default.txt

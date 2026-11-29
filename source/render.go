@@ -15,9 +15,9 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
-	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 )
 
@@ -29,79 +29,118 @@ const (
 
 // CoverConfig 封面生成配置，由前端提交
 type CoverConfig struct {
-	Background   string  `json:"background"`
-	Character    string  `json:"character"`
-	CharX        int     `json:"charX"`
-	CharY        int     `json:"charY"`
-	CharScale    float64 `json:"charScale"`
-	Category     string  `json:"category"`
-	Title        string  `json:"title"`
-	FontFile     string  `json:"fontFile"`
-	CategoryFont string  `json:"categoryFont"`
-	TitleFont    string  `json:"titleFont"`
-	CategorySize int     `json:"categorySize"`
-	TitleSize    int     `json:"titleSize"`
-	CategoryColor string `json:"categoryColor"`
-	TitleColor    string `json:"titleColor"`
-	StrokeColor   string `json:"strokeColor"`
-	StrokeWidth   int    `json:"strokeWidth"`
-	CategoryStroke      string `json:"categoryStroke"`
-	TitleStroke         string `json:"titleStroke"`
-	CategoryStrokeWidth int    `json:"categoryStrokeWidth"`
-	TitleStrokeWidth    int    `json:"titleStrokeWidth"`
-	CategoryX     int    `json:"categoryX"`
-	CategoryY     int    `json:"categoryY"`
-	TitleX        int    `json:"titleX"`
-	TitleY        int    `json:"titleY"`
-	TitleBottom   int    `json:"titleBottom"`
-	CategorySpacing int  `json:"categorySpacing"`
-	TitleSpacing    int  `json:"titleSpacing"`
-	LetterSpacing   int  `json:"letterSpacing"`
-	AutoLayout    bool   `json:"autoLayout"`
-	Quality       int    `json:"quality"`
+	Background          string  `json:"background"`
+	Character           string  `json:"character"`
+	CharX               int     `json:"charX"`
+	CharY               int     `json:"charY"`
+	CharScale           float64 `json:"charScale"`
+	Category            string  `json:"category"`
+	Title               string  `json:"title"`
+	FontFile            string  `json:"fontFile"`
+	CategoryFont        string  `json:"categoryFont"`
+	TitleFont           string  `json:"titleFont"`
+	CategorySize        int     `json:"categorySize"`
+	TitleSize           int     `json:"titleSize"`
+	CategoryColor       string  `json:"categoryColor"`
+	TitleColor          string  `json:"titleColor"`
+	StrokeColor         string  `json:"strokeColor"`
+	StrokeWidth         int     `json:"strokeWidth"`
+	CategoryStroke      string  `json:"categoryStroke"`
+	TitleStroke         string  `json:"titleStroke"`
+	CategoryStrokeWidth int     `json:"categoryStrokeWidth"`
+	TitleStrokeWidth    int     `json:"titleStrokeWidth"`
+	CategoryX           int     `json:"categoryX"`
+	CategoryY           int     `json:"categoryY"`
+	TitleX              int     `json:"titleX"`
+	TitleY              int     `json:"titleY"`
+	TitleBottom         int     `json:"titleBottom"`
+	CategorySpacing     int     `json:"categorySpacing"`
+	TitleSpacing        int     `json:"titleSpacing"`
+	LetterSpacing       int     `json:"letterSpacing"`
+	AutoLayout          bool    `json:"autoLayout"`
+	Quality             int     `json:"quality"`
 
 	// 新版完整样式（优先于上面的扁平字段）
 	CategoryStyle TextStyle `json:"categoryStyle"`
 	TitleStyle    TextStyle `json:"titleStyle"`
 }
 
+// 随仓库分发的字体（SIL OFL 1.1，可自由传播）
+const bundledFont = "NotoSerifSC-Black.ttf"
+
+// 默认字体：若存在 fonts/default.txt，则用其中写的字体名（本地自备字体走这条路），
+// 否则回退到随仓库分发的开源字体。
+var (
+	defaultFontOnce sync.Once
+	defaultFontName string
+)
+
+func resolveDefaultFont() string {
+	defaultFontOnce.Do(func() {
+		defaultFontName = bundledFont
+		b, err := os.ReadFile(filepath.Join(baseDir, "fonts", "default.txt"))
+		if err != nil {
+			return
+		}
+		n := filepath.Base(strings.TrimSpace(string(b)))
+		if n != "" && fileExists(filepath.Join(baseDir, "fonts", n)) {
+			defaultFontName = n
+		}
+	})
+	return defaultFontName
+}
+
+// 不同字体的字面高度与基线偏移差别很大，字号和位置要跟着字体走，
+// 否则换字体后文字会明显偏大或贴边。返回：分类字号、标题字号、分类 X/Y、标题中心 X、距底、两处字距。
+func fontPreset(fontName string) (catSize, titleSize, catX, catY, titleX, titleBottom, catSp, titleSp int) {
+	n := strings.ToLower(fontName)
+	if strings.Contains(n, "weibei") || strings.Contains(n, "wanghan") {
+		// 王汉宗魏碑：字面略小、字形外扩少
+		return 242, 311, 210, 182, 919, 90, -12, -3
+	}
+	// 思源宋体 Black：字面饱满、下方留白多
+	return 225, 295, 251, 215, 937, 15, -10, -2
+}
+
 // 默认配置（对齐本人常用版面：金 #FFDE01 + 16px 黑描边，分类紧排贴左上）
 func defaultConfig() CoverConfig {
+	font := resolveDefaultFont()
+	catSize, titleSize, catX, catY, titleX, titleBottom, catSp, titleSp := fontPreset(font)
 	return CoverConfig{
-		Category:      "民间故事",
-		Title:         "知县治无赖",
-		CategoryFont:  "WangHanZongWeiBei.ttf",
-		TitleFont:     "WangHanZongWeiBei.ttf",
-		CategorySize:  242,
-		TitleSize:     311,
-		CategoryColor: "#FFDE01",
-		TitleColor:    "#FFDE01",
-		StrokeColor:   "#000000",
-		StrokeWidth:   16,
+		Category:            "民间故事",
+		Title:               "知县治无赖",
+		CategoryFont:        font,
+		TitleFont:           font,
+		CategorySize:        catSize,
+		TitleSize:           titleSize,
+		CategoryColor:       "#FFDE01",
+		TitleColor:          "#FFDE01",
+		StrokeColor:         "#000000",
+		StrokeWidth:         16,
 		CategoryStroke:      "#000000",
 		TitleStroke:         "#000000",
 		CategoryStrokeWidth: 16,
 		TitleStrokeWidth:    16,
-		CategoryX:     210,
-		CategoryY:     157,
-		TitleX:        919,
-		TitleY:        835,
-		TitleBottom:   90,
-		CategorySpacing: -12,
-		TitleSpacing:    -3,
-		AutoLayout:    true,
-		CharX:         900,
-		CharY:         40,
-		CharScale:     0.5,
-		Quality:       85,
+		CategoryX:           catX,
+		CategoryY:           catY,
+		TitleX:              titleX,
+		TitleY:              835,
+		TitleBottom:         titleBottom,
+		CategorySpacing:     catSp,
+		TitleSpacing:        titleSp,
+		AutoLayout:          true,
+		CharX:               900,
+		CharY:               40,
+		CharScale:           0.5,
+		Quality:             85,
 		CategoryStyle: TextStyle{
-			Size: 242, Spacing: -12, LineHeight: 1.2, Align: "left", Opacity: 1,
+			Size: catSize, Spacing: catSp, LineHeight: 1.2, Align: "left", Opacity: 1,
 			Fill: "#FFDE01", Stroke: "#000000", StrokeWidth: 16, StrokePos: "outside",
 			ShadowColor: "#000000", ShadowDX: 8, ShadowDY: 10, ShadowBlur: 16,
 			GlowColor: "#FFB400", GlowRadius: 20, GradAngle: 0,
 		},
 		TitleStyle: TextStyle{
-			Size: 311, Spacing: -3, LineHeight: 1.2, Align: "center", Opacity: 1,
+			Size: titleSize, Spacing: titleSp, LineHeight: 1.2, Align: "center", Opacity: 1,
 			Fill: "#FFDE01", Stroke: "#000000", StrokeWidth: 16, StrokePos: "outside",
 			ShadowColor: "#000000", ShadowDX: 10, ShadowDY: 12, ShadowBlur: 20,
 			GlowColor: "#FFB400", GlowRadius: 20, GradAngle: 0,
@@ -430,10 +469,18 @@ func renderCover(cfg CoverConfig, baseDir string, fc *fontCache) (image.Image, e
 	// 兼容旧配置：新字段为空/0 时回退到共用字段
 	strokeCat := cfg.CategoryStroke
 	strokeTitle := cfg.TitleStroke
-	if strokeCat == "" { strokeCat = cfg.StrokeColor }
-	if strokeTitle == "" { strokeTitle = cfg.StrokeColor }
-	if strokeCatW <= 0 { strokeCatW = cfg.StrokeWidth }
-	if strokeTitleW <= 0 { strokeTitleW = cfg.StrokeWidth }
+	if strokeCat == "" {
+		strokeCat = cfg.StrokeColor
+	}
+	if strokeTitle == "" {
+		strokeTitle = cfg.StrokeColor
+	}
+	if strokeCatW <= 0 {
+		strokeCatW = cfg.StrokeWidth
+	}
+	if strokeTitleW <= 0 {
+		strokeTitleW = cfg.StrokeWidth
+	}
 	// 标题距底部：据 titleBottom 定位文字块底边
 	titleBaseY := cfg.TitleY
 	if cfg.TitleBottom > 0 {
@@ -444,10 +491,14 @@ func renderCover(cfg CoverConfig, baseDir string, fc *fontCache) (image.Image, e
 
 	catFontPath, titleFontPath := fontPath, fontPath
 	if cfg.CategoryFont != "" {
-		if p := filepath.Join(baseDir, "fonts", filepath.Base(cfg.CategoryFont)); fileExists(p) { catFontPath = p }
+		if p := filepath.Join(baseDir, "fonts", filepath.Base(cfg.CategoryFont)); fileExists(p) {
+			catFontPath = p
+		}
 	}
 	if cfg.TitleFont != "" {
-		if p := filepath.Join(baseDir, "fonts", filepath.Base(cfg.TitleFont)); fileExists(p) { titleFontPath = p }
+		if p := filepath.Join(baseDir, "fonts", filepath.Base(cfg.TitleFont)); fileExists(p) {
+			titleFontPath = p
+		}
 	}
 
 	catStyle := buildStyle(cfg.CategoryStyle, cfg.CategoryFont, cfg.CategoryColor, cfg.CategoryStroke, catSize, catSpacing, strokeCatW, "left")
@@ -469,7 +520,9 @@ func renderCover(cfg CoverConfig, baseDir string, fc *fontCache) (image.Image, e
 	return canvas, nil
 }
 
-// 编码 JPEG 并控制大小：二分搜索最高可用质量，保证结果不超过 maxJPEGSize
+// 编码 JPEG 并控制大小：在 [minQ, quality] 间二分搜索最高可用质量。
+// 细节多的图（人物 + 山水 + 描边字）即便质量 28 也有 270KB，所以下限放到 6，
+// 否则会出现「界面写着 200KB、实际导出 270KB」的情况。
 func encodeJPEG(img image.Image, quality int) ([]byte, error) {
 	if quality <= 0 {
 		quality = 85
@@ -477,6 +530,7 @@ func encodeJPEG(img image.Image, quality int) ([]byte, error) {
 	if quality > 95 {
 		quality = 95
 	}
+	const minQ = 6
 	encode := func(q int) ([]byte, error) {
 		var buf bytes.Buffer
 		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: q}); err != nil {
@@ -485,33 +539,36 @@ func encodeJPEG(img image.Image, quality int) ([]byte, error) {
 		return buf.Bytes(), nil
 	}
 
-	// 先试请求质量
-	if data, err := encode(quality); err != nil {
+	// 快路径：请求质量本身就够小
+	first, err := encode(quality)
+	if err != nil {
 		return nil, err
-	} else if len(data) <= maxJPEGSize {
-		return data, nil
+	}
+	if len(first) <= maxJPEGSize {
+		return first, nil
 	}
 
-	lo, hi := 28, quality-1
-	var best []byte
-	for i := 0; i < 7 && lo <= hi; i++ {
+	lo, hi := minQ, quality-1
+	best := first
+	bestQ := quality
+	for i := 0; i < 9 && lo <= hi; i++ {
 		mid := (lo + hi) / 2
 		data, err := encode(mid)
 		if err != nil {
 			return nil, err
 		}
 		if len(data) <= maxJPEGSize {
-			best = data
+			best, bestQ = data, mid
 			lo = mid + 1
 		} else {
 			hi = mid - 1
 		}
 	}
-	if best != nil {
+	// 只有找到过合格质量才用；否则返回最小质量的结果（极端情况）
+	if bestQ < quality {
 		return best, nil
 	}
-	// 最低质量仍然超限，才降到更低质量
-	return encode(28)
+	return first, nil
 }
 
 func fileExists(path string) bool {
